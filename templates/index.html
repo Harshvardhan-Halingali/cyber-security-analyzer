@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TrafficAI — Intelligent Traffic Density Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+
+<!-- ══ SCANLINE OVERLAY ══ -->
+<div class="scanlines"></div>
+<div class="noise"></div>
+
+<!-- ══ HEADER ══ -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">
+      <span class="logo-icon">◈</span>
+      <span class="logo-text">TRAFFIC<span class="accent">AI</span></span>
+    </div>
+    <div class="version-tag">v2.4 • YOLOv8 NEURAL ENGINE</div>
+  </div>
+  <div class="header-center">
+    <div class="live-indicator" id="liveIndicator">
+      <span class="pulse-dot"></span>
+      <span id="liveText">STANDBY</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="time-display" id="clockDisplay">--:--:--</div>
+    <div class="model-badge" id="modelBadge">DEMO MODE</div>
+  </div>
+</header>
+
+<!-- ══ EMERGENCY ALERT ══ -->
+<div class="emergency-banner" id="emergencyBanner">
+  <div class="emergency-inner">
+    <span class="em-icon">🚨</span>
+    <span class="em-text">EMERGENCY VEHICLE DETECTED — GREEN SIGNAL PRIORITY ACTIVATED</span>
+    <span class="em-icon">🚑</span>
+  </div>
+</div>
+
+<!-- ══ MAIN LAYOUT ══ -->
+<main class="main-grid">
+
+  <!-- LEFT PANEL: Controls + Stats -->
+  <aside class="left-panel">
+
+    <!-- Upload Section -->
+    <div class="panel-card upload-card">
+      <div class="card-header">
+        <span class="card-icon">⬆</span>
+        <span class="card-title">VIDEO SOURCE</span>
+      </div>
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="videoFile" accept="video/*" hidden/>
+        <div class="upload-inner" onclick="document.getElementById('videoFile').click()">
+          <div class="upload-glyph">▶</div>
+          <div class="upload-text">Drop traffic.mp4 here</div>
+          <div class="upload-sub">or click to browse</div>
+        </div>
+        <div class="upload-progress" id="uploadProgress" style="display:none">
+          <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+          <div class="prog-text" id="progText">Uploading…</div>
+        </div>
+      </div>
+      <div class="file-info" id="fileInfo"></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="panel-card controls-card">
+      <div class="card-header">
+        <span class="card-icon">⊕</span>
+        <span class="card-title">ANALYSIS CONTROL</span>
+      </div>
+      <div class="controls-row">
+        <button class="ctrl-btn btn-start" id="btnStart" onclick="startAnalysis()">
+          <span class="btn-icon">▶</span> ANALYZE
+        </button>
+        <button class="ctrl-btn btn-pause" id="btnPause" onclick="togglePause()" disabled>
+          <span class="btn-icon">⏸</span> PAUSE
+        </button>
+        <button class="ctrl-btn btn-stop" id="btnStop" onclick="stopAnalysis()" disabled>
+          <span class="btn-icon">■</span> STOP
+        </button>
+      </div>
+      <div class="progress-track">
+        <div class="prog-label">
+          <span>PROCESSING</span><span id="progressPct">0%</span>
+        </div>
+        <div class="prog-bar"><div class="prog-fill" id="mainProgFill" style="width:0%"></div></div>
+        <div class="frame-info" id="frameInfo">Frame: 0 / 0</div>
+      </div>
+    </div>
+
+    <!-- Signal Status -->
+    <div class="panel-card signal-card">
+      <div class="card-header">
+        <span class="card-icon">◉</span>
+        <span class="card-title">SIGNAL STATUS</span>
+      </div>
+      <div class="signal-display">
+        <div class="signal-lights">
+          <div class="sig-light red" id="sigRed"></div>
+          <div class="sig-light yellow" id="sigYellow"></div>
+          <div class="sig-light green" id="sigGreen"></div>
+        </div>
+        <div class="signal-info">
+          <div class="sig-rec" id="signalRec">AWAITING DATA</div>
+          <div class="sig-time" id="signalTime">— s</div>
+        </div>
+      </div>
+      <div class="signal-reasoning" id="sigReason">Upload a video to begin analysis</div>
+    </div>
+
+    <!-- Accident Risk -->
+    <div class="panel-card risk-card">
+      <div class="card-header">
+        <span class="card-icon">⚠</span>
+        <span class="card-title">ACCIDENT RISK</span>
+      </div>
+      <div class="risk-meter">
+        <div class="risk-bar-wrap">
+          <div class="risk-fill" id="riskFill" style="width:0%"></div>
+        </div>
+        <div class="risk-label" id="riskLabel">LOW</div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- CENTER: Video Feed -->
+  <section class="center-panel">
+    <div class="video-frame">
+      <div class="video-header">
+        <span class="vh-title">LIVE DETECTION FEED</span>
+        <div class="vh-badges">
+          <span class="badge" id="fpsbadge">0 FPS</span>
+          <span class="badge badge-ai">YOLOv8</span>
+        </div>
+      </div>
+      <div class="video-container" id="videoContainer">
+        <div class="video-placeholder" id="videoPlaceholder">
+          <div class="placeholder-glyph">◈</div>
+          <div class="placeholder-text">Awaiting video feed…</div>
+          <div class="placeholder-sub">Upload traffic.mp4 and press ANALYZE</div>
+        </div>
+        <img id="videoFeed" src="" style="display:none" alt="Live feed"/>
+      </div>
+      <!-- Density overlay -->
+      <div class="density-overlay" id="densityOverlay">
+        <div class="density-gauge">
+          <div class="gauge-ring">
+            <svg viewBox="0 0 100 100">
+              <circle class="gauge-bg" cx="50" cy="50" r="40"/>
+              <circle class="gauge-arc" id="gaugeArc" cx="50" cy="50" r="40"
+                      stroke-dasharray="0 251.2" stroke-dashoffset="62.8"/>
+            </svg>
+            <div class="gauge-center">
+              <div class="gauge-val" id="gaugeVal">0</div>
+              <div class="gauge-unit">DENSITY</div>
+            </div>
+          </div>
+        </div>
+        <div class="density-label" id="densityLabel">—</div>
+      </div>
+    </div>
+
+    <!-- Heatmap Legend -->
+    <div class="heatmap-legend">
+      <span class="legend-title">TRAFFIC HEATMAP</span>
+      <div class="legend-items">
+        <span class="leg-item"><span class="leg-dot" style="background:#ff2d55"></span>CRITICAL</span>
+        <span class="leg-item"><span class="leg-dot" style="background:#ff9500"></span>HIGH</span>
+        <span class="leg-item"><span class="leg-dot" style="background:#ffcc00"></span>MODERATE</span>
+        <span class="leg-item"><span class="leg-dot" style="background:#30d158"></span>FREE FLOW</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT PANEL: Stats -->
+  <aside class="right-panel">
+
+    <!-- Vehicle Count Cards -->
+    <div class="panel-card counts-card">
+      <div class="card-header">
+        <span class="card-icon">◎</span>
+        <span class="card-title">VEHICLE DETECTION</span>
+      </div>
+      <div class="total-display">
+        <div class="total-num" id="totalVehicles">0</div>
+        <div class="total-label">TOTAL VEHICLES</div>
+      </div>
+      <div class="vehicle-grid">
+        <div class="veh-card" data-type="cars">
+          <div class="veh-icon">🚗</div>
+          <div class="veh-count" id="countCars">0</div>
+          <div class="veh-label">CARS</div>
+          <div class="veh-bar"><div class="veh-fill car-fill" id="barCars"></div></div>
+        </div>
+        <div class="veh-card" data-type="bikes">
+          <div class="veh-icon">🏍</div>
+          <div class="veh-count" id="countBikes">0</div>
+          <div class="veh-label">BIKES</div>
+          <div class="veh-bar"><div class="veh-fill bike-fill" id="barBikes"></div></div>
+        </div>
+        <div class="veh-card" data-type="buses">
+          <div class="veh-icon">🚌</div>
+          <div class="veh-count" id="countBuses">0</div>
+          <div class="veh-label">BUSES</div>
+          <div class="veh-bar"><div class="veh-fill bus-fill" id="barBuses"></div></div>
+        </div>
+        <div class="veh-card" data-type="trucks">
+          <div class="veh-icon">🚛</div>
+          <div class="veh-count" id="countTrucks">0</div>
+          <div class="veh-label">TRUCKS</div>
+          <div class="veh-bar"><div class="veh-fill truck-fill" id="barTrucks"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analytics -->
+    <div class="panel-card analytics-card">
+      <div class="card-header">
+        <span class="card-icon">▲</span>
+        <span class="card-title">ANALYTICS</span>
+      </div>
+      <div class="analytics-grid">
+        <div class="stat-item">
+          <div class="stat-val" id="statFrames">0</div>
+          <div class="stat-label">FRAMES ANALYZED</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="statPeak">—</div>
+          <div class="stat-label">PEAK DENSITY</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="statAvg">0%</div>
+          <div class="stat-label">AVG DENSITY</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="statSession">0s</div>
+          <div class="stat-label">SESSION TIME</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Chart -->
+    <div class="panel-card chart-card">
+      <div class="card-header">
+        <span class="card-icon">╌</span>
+        <span class="card-title">DENSITY TIMELINE</span>
+      </div>
+      <canvas id="densityChart" width="300" height="120"></canvas>
+    </div>
+
+    <!-- Vehicle Distribution -->
+    <div class="panel-card dist-card">
+      <div class="card-header">
+        <span class="card-icon">◧</span>
+        <span class="card-title">DISTRIBUTION</span>
+      </div>
+      <canvas id="distChart" width="300" height="120"></canvas>
+    </div>
+
+  </aside>
+</main>
+
+<!-- ══ FOOTER ══ -->
+<footer class="footer">
+  <span>TrafficAI © 2025 — Powered by YOLOv8 + OpenCV + Flask</span>
+  <span id="lastUpdated">Last updated: —</span>
+  <span>Frames: <span id="footerFrames">0</span></span>
+</footer>
+
+<script src="/static/js/dashboard.js"></script>
+</body>
+</html>
